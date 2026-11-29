@@ -68,4 +68,23 @@ public class BookingService {
                 .build();
         return BookingResponse.fromEntity(bookingRepository.saveAndFlush(booking));
     }
+
+    @Transactional
+    public void cancelBooking(String bookingId, String userId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+        boolean isDriver = booking.getDriver().getId().equals(userId);
+        boolean isHost = booking.getSpot().getOwner().getId().equals(userId);
+        if (!isDriver && !isHost) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own or host this booking");
+        }
+        if (!"CONFIRMED".equals(booking.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only CONFIRMED bookings can be cancelled");
+        }
+        if (Instant.now().toEpochMilli() >= booking.getStartTimeUtc()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot cancel a booking that has already started");
+        }
+        booking.setStatus("CANCELLED");
+        bookingRepository.save(booking);
+    }
 }

@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/bookings")
@@ -29,5 +30,12 @@ public class BookingController {
                                                          @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(bookingService.createBooking(request, jwt.getSubject()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> cancelBooking(@PathVariable String id,
+                                              @AuthenticationPrincipal Jwt jwt) {
+        bookingService.cancelBooking(id, jwt.getSubject());
+        return ResponseEntity.noContent().build();
     }
 }

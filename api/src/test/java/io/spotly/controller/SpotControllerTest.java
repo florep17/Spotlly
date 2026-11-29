@@ -46,6 +46,9 @@ class SpotControllerTest {
     private ParkingSpotRepository parkingSpotRepository;
 
     @Autowired
+    private io.spotly.repository.SpotAvailabilityRepository spotAvailabilityRepository;
+
+    @Autowired
     private JwtService jwtService;
 
     @MockBean
@@ -77,6 +80,7 @@ class SpotControllerTest {
 
     @BeforeEach
     void setUp() {
+        spotAvailabilityRepository.deleteAll();
         parkingSpotRepository.deleteAll();
         userRepository.deleteAll();
 
@@ -402,6 +406,80 @@ class SpotControllerTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].title").value("Host1 Spot 1"))
                 .andExpect(jsonPath("$[1].title").value("Host1 Spot 2"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/spots/all - should filter spots by type, EV charging, and rate")
+    void filtersSpotsByQueryParameters() throws Exception {
+        parkingSpotRepository.save(ParkingSpot.builder()
+                .owner(host1).title("Cheap Garage with EV")
+                .latitude(new BigDecimal("50.01")).longitude(new BigDecimal("19.01"))
+                .addressStreet("S1").addressCity("Krakow")
+                .spotType("GARAGE").maxVehicleSize("MEDIUM")
+                .hasEvCharging(true).hourlyRate(new BigDecimal("5.00"))
+                .accessType("OPEN").isActive(true).build());
+
+        parkingSpotRepository.save(ParkingSpot.builder()
+                .owner(host2).title("Expensive Surface without EV")
+                .latitude(new BigDecimal("50.02")).longitude(new BigDecimal("19.02"))
+                .addressStreet("S2").addressCity("Krakow")
+                .spotType("SURFACE").maxVehicleSize("LARGE")
+                .hasEvCharging(false).hourlyRate(new BigDecimal("25.00"))
+                .accessType("OPEN").isActive(true).build());
+
+        // Filter for GARAGE with EV
+        mockMvc.perform(get("/api/v1/spots/all")
+                        .param("spot_type", "GARAGE")
+                        .param("has_ev_charging", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Cheap Garage with EV"));
+
+        // Filter for max_rate 10
+        mockMvc.perform(get("/api/v1/spots/all")
+                        .param("max_rate", "10.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Cheap Garage with EV"));
+    }
+
+    @Test
+    @DisplayName("GET & PUT /api/v1/spots/{id}/availabilities - host sets and retrieves schedule")
+    void getAndSetSpotAvailabilities() throws Exception {
+        ParkingSpot spot = parkingSpotRepository.save(ParkingSpot.builder()
+                .owner(host1).title("Host Spot")
+                .latitude(new BigDecimal("50.01")).longitude(new BigDecimal("19.01"))
+                .addressStreet("S1").addressCity("Krakow")
+                .spotType("GARAGE").maxVehicleSize("MEDIUM")
+                .accessType("OPEN").hourlyRate(new BigDecimal("10.00"))
+                .isActive(true).build());
+
+        var slots = java.util.List.of(
+                new io.spotly.dto.spot.AvailabilitySlotDto(1, java.time.LocalTime.of(8, 0), java.time.LocalTime.of(16, 0)),
+                new io.spotly.dto.spot.AvailabilitySlotDto(2, java.time.LocalTime.of(9, 0), java.time.LocalTime.of(17, 0))
+        );
+
+        // Another host cannot update availabilities
+        mockMvc.perform(put("/api/v1/spots/" + spot.getId() + "/availabilities")
+                        .header("Authorization", host2Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(slots)))
+                .andExpect(status().isForbidden());
+
+        // Owner updates availabilities
+        mockMvc.perform(put("/api/v1/spots/" + spot.getId() + "/availabilities")
+                        .header("Authorization", host1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(slots)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].dayOfWeek").value(1))
+                .andExpect(jsonPath("$[1].dayOfWeek").value(2));
+
+        // Public GET availabilities
+        mockMvc.perform(get("/api/v1/spots/" + spot.getId() + "/availabilities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
     }
 }
 

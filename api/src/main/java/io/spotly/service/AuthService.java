@@ -82,6 +82,31 @@ public class AuthService {
         return UserDto.fromEntity(user);
     }
 
+    @Transactional
+    public UserDto updateProfile(String userId, io.spotly.dto.user.UpdateProfileRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (request.getNickname() != null) {
+            user.setNickname(request.getNickname().trim());
+        }
+        if (request.getFirstName() != null) {
+            user.setFirstName(request.getFirstName().trim());
+        }
+        user = userRepository.save(user);
+        return UserDto.fromEntity(user);
+    }
+
+    @Transactional
+    public void changePassword(String userId, io.spotly.dto.user.ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        if (user.getPassword() == null || !passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password does not match");
+        }
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+    }
+
     @Transactional(readOnly = true)
     public java.util.List<UserDto> getAllUsers() {
         return userRepository.findAll().stream()

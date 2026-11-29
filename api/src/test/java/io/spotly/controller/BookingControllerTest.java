@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -68,14 +69,45 @@ class BookingControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.spotTitle").value("Test spot"))
+                .andExpect(jsonPath("$.vehiclePlateNumber").value("KR1234A"))
                 .andExpect(jsonPath("$.totalPrice").value(25.5));
         mvc.perform(get("/api/v1/bookings/my").header("Authorization", driverToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].vehiclePlateNumber").value("KR1234A"));
         mvc.perform(get("/api/v1/bookings/my").header("Authorization", anotherToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(post("/api/v1/bookings").header("Authorization", anotherToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void cancelsBookingSuccessfullyAndFreesUpSlot() throws Exception {
+        Instant start = Instant.now().plus(2, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        CreateBookingRequest request = new CreateBookingRequest(spot.getId(), start,
+                start.plus(2, ChronoUnit.HOURS), "WA99999");
+
+        String response = mvc.perform(post("/api/v1/bookings").header("Authorization", driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String bookingId = objectMapper.readTree(response).get("id").asText();
+
+        // Forbidden for another user to cancel
+        mvc.perform(delete("/api/v1/bookings/" + bookingId).header("Authorization", anotherToken))
+                .andExpect(status().isForbidden());
+
+        // Driver cancels
+        mvc.perform(delete("/api/v1/bookings/" + bookingId).header("Authorization", driverToken))
+                .andExpect(status().isNoContent());
+
+        // Now another user can book that same slot because it is CANCELLED
+        mvc.perform(post("/api/v1/bookings").header("Authorization", anotherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
     }
 }

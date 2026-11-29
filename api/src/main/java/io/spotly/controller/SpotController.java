@@ -90,11 +90,15 @@ public class SpotController {
     @GetMapping("/all")
     @Operation(
             summary = "Get all active parking spots",
-            description = "Returns all active parking spots in the system (for map display)."
+            description = "Returns all active parking spots, optionally filtered by spot_type, max_vehicle_size, has_ev_charging, max_rate."
     )
-    @ApiResponse(responseCode = "200", description = "List of all active spots")
-    public ResponseEntity<List<PublicSpotResponse>> getAllSpots() {
-        return ResponseEntity.ok(spotService.getAllActiveSpots());
+    @ApiResponse(responseCode = "200", description = "List of active spots")
+    public ResponseEntity<List<PublicSpotResponse>> getAllSpots(
+            @RequestParam(required = false) String spot_type,
+            @RequestParam(required = false) String max_vehicle_size,
+            @RequestParam(required = false) Boolean has_ev_charging,
+            @RequestParam(required = false) java.math.BigDecimal max_rate) {
+        return ResponseEntity.ok(spotService.getAllActiveSpots(spot_type, max_vehicle_size, has_ev_charging, max_rate));
     }
 
     @GetMapping
@@ -119,6 +123,37 @@ public class SpotController {
     })
     public ResponseEntity<PublicSpotResponse> getSpotById(@PathVariable UUID id) {
         return ResponseEntity.ok(spotService.getSpotById(id));
+    }
+
+    @GetMapping("/{id:[a-fA-F0-9\\-]{36}}/availabilities")
+    @Operation(
+            summary = "Get spot availability schedule",
+            description = "Returns active weekly schedule slots for this spot."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "List of availability slots"),
+            @ApiResponse(responseCode = "404", description = "Spot not found")
+    })
+    public ResponseEntity<List<io.spotly.dto.spot.AvailabilitySlotDto>> getAvailabilities(@PathVariable UUID id) {
+        return ResponseEntity.ok(spotService.getSpotAvailabilities(id));
+    }
+
+    @PutMapping("/{id:[a-fA-F0-9\\-]{36}}/availabilities")
+    @Operation(
+            summary = "Set spot availability schedule",
+            description = "Replaces weekly schedule slots for this spot. Host only."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Updated availability slots"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden: Not the owner"),
+            @ApiResponse(responseCode = "404", description = "Spot not found")
+    })
+    public ResponseEntity<List<io.spotly.dto.spot.AvailabilitySlotDto>> setAvailabilities(
+            @PathVariable UUID id,
+            @Valid @RequestBody List<io.spotly.dto.spot.AvailabilitySlotDto> slots,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(spotService.setSpotAvailabilities(id, slots, jwt.getSubject()));
     }
 }
 
