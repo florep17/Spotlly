@@ -43,6 +43,17 @@ export const spotsService = {
   },
 
   /**
+   * Aktualizacja istniejącego miejsca parkingowego
+   * Endpoint: PUT /api/v1/spots/{id}
+   */
+  async updateSpot(id: string, spotData: BackendSpotRequest): Promise<BackendSpotResponse> {
+    return await request<BackendSpotResponse>(`/spots/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(spotData),
+    });
+  },
+
+  /**
    * Usuwanie miejsca parkingowego należącego do użytkownika
    * Endpoint: DELETE /api/v1/spots/{id}
    */

@@ -81,6 +81,16 @@ export const authService = {
   },
 
   /**
+   * Zmiana hasła dla aktualnie zalogowanego konta
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await request<void>('/users/me/password', {
+      method: 'PUT',
+      body: JSON.stringify({ oldPassword: currentPassword, newPassword }),
+    });
+  },
+
+  /**
    * Logowanie przez Google (OAuth2 ID Token)
    */
   async loginWithGoogle(idToken: string): Promise<LoginResponse> {

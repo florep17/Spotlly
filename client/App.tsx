@@ -156,6 +156,7 @@ function SpotllyApp({ onDarkModeChange }: { onDarkModeChange: (enabled: boolean)
                 ) : (
                   <ProfileScreen
                     userEmail={userEmail}
+                    userNickname={userNick}
                     onLogout={handleLogout}
                     onOpenSettings={() => setSettingsOpen(true)}
                   />

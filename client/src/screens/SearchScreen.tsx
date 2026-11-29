@@ -28,9 +28,41 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({ onSelectSpot }) => {
   const [recenterKey, setRecenterKey] = useState(0);
   const [query, setQuery] = useState('');
   const [showList, setShowList] = useState(false);
-  const visibleSpots = spots.filter((spot) =>
-    `${spot.title} ${spot.address_street} ${spot.address_city}`.toLocaleLowerCase('pl-PL')
-      .includes(query.trim().toLocaleLowerCase('pl-PL')));
+
+  // Filters state
+  const [filterEv, setFilterEv] = useState(false);
+  const [filterSuv, setFilterSuv] = useState(false);
+  const [filterGarage, setFilterGarage] = useState(false);
+  const [filterUnderground, setFilterUnderground] = useState(false);
+  const [maxPrice, setMaxPrice] = useState<number | null>(null);
+
+  const hasActiveFilters =
+    filterEv || filterSuv || filterGarage || filterUnderground || maxPrice !== null;
+
+  const clearFilters = () => {
+    setFilterEv(false);
+    setFilterSuv(false);
+    setFilterGarage(false);
+    setFilterUnderground(false);
+    setMaxPrice(null);
+  };
+
+  const visibleSpots = spots.filter((spot) => {
+    const matchesQuery =
+      !query.trim() ||
+      `${spot.title} ${spot.address_street} ${spot.address_city}`
+        .toLocaleLowerCase('pl-PL')
+        .includes(query.trim().toLocaleLowerCase('pl-PL'));
+
+    const matchesEv = !filterEv || Boolean(spot.has_ev_charging);
+    const matchesSuv =
+      !filterSuv || spot.max_vehicle_size === 'SUV' || spot.max_vehicle_size === 'VAN';
+    const matchesGarage = !filterGarage || spot.spot_type === 'GARAGE';
+    const matchesUnderground = !filterUnderground || spot.spot_type === 'UNDERGROUND';
+    const matchesPrice = maxPrice === null || Number(spot.hourly_rate) <= maxPrice;
+
+    return matchesQuery && matchesEv && matchesSuv && matchesGarage && matchesUnderground && matchesPrice;
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -86,7 +118,98 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({ onSelectSpot }) => {
               setSelectedSpot(null);
             }}
           />
+          {query.length > 0 && (
+            <TouchableOpacity onPress={() => setQuery('')} style={{ padding: 4 }}>
+              <Feather name="x" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          )}
         </View>
+
+        {/* Interactive Filter Chips Strip */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterStrip}
+        >
+          {hasActiveFilters && (
+            <TouchableOpacity
+              style={[styles.filterChip, styles.clearFilterChip]}
+              onPress={clearFilters}
+              activeOpacity={0.7}
+            >
+              <Feather name="x" size={13} color={colors.danger} style={{ marginRight: 4 }} />
+              <Text style={styles.clearFilterText}>Wyczyść</Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            style={[styles.filterChip, filterEv && styles.filterChipActive]}
+            onPress={() => setFilterEv(!filterEv)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.filterChipText, filterEv && styles.filterChipTextActive]}>
+              ⚡ EV
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.filterChip, filterSuv && styles.filterChipActive]}
+            onPress={() => setFilterSuv(!filterSuv)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.filterChipText, filterSuv && styles.filterChipTextActive]}>
+              🚗 SUV
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.filterChip, filterGarage && styles.filterChipActive]}
+            onPress={() => {
+              setFilterGarage(!filterGarage);
+              if (!filterGarage) setFilterUnderground(false);
+            }}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.filterChipText, filterGarage && styles.filterChipTextActive]}>
+              🏠 Garaż
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.filterChip, filterUnderground && styles.filterChipActive]}
+            onPress={() => {
+              setFilterUnderground(!filterUnderground);
+              if (!filterUnderground) setFilterGarage(false);
+            }}
+            activeOpacity={0.7}
+          >
+            <Text
+              style={[styles.filterChipText, filterUnderground && styles.filterChipTextActive]}
+            >
+              🅿️ Podziemny
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.filterChip, maxPrice === 10 && styles.filterChipActive]}
+            onPress={() => setMaxPrice(maxPrice === 10 ? null : 10)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.filterChipText, maxPrice === 10 && styles.filterChipTextActive]}>
+              ≤ 10 zł/h
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.filterChip, maxPrice === 20 && styles.filterChipActive]}
+            onPress={() => setMaxPrice(maxPrice === 20 ? null : 20)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.filterChipText, maxPrice === 20 && styles.filterChipTextActive]}>
+              ≤ 20 zł/h
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
 
       {/* Map View Container */}
@@ -103,17 +226,29 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({ onSelectSpot }) => {
             <Text style={styles.errorSub}>Sprawdź połączenie z serwerem API</Text>
           </View>
         ) : (
-          <SpotMap spots={visibleSpots} selectedSpot={selectedSpot} onSelectSpot={handleMarkerPress} recenterKey={recenterKey} />
+          <SpotMap
+            spots={visibleSpots}
+            selectedSpot={selectedSpot}
+            onSelectSpot={handleMarkerPress}
+            recenterKey={recenterKey}
+          />
         )}
 
         {/* Overlay badges */}
         {!isLoading && !error && (
           <>
             <View style={styles.nearbyPill}>
-              <Text style={styles.nearbyPillText}>{visibleSpots.length} miejsc</Text>
+              <Text style={styles.nearbyPillText}>
+                {visibleSpots.length} {visibleSpots.length === 1 ? 'miejsce' : 'miejsc'}
+                {hasActiveFilters && ' (filtrowane)'}
+              </Text>
             </View>
 
-            <TouchableOpacity style={styles.toggleListPill} activeOpacity={0.8} onPress={() => setShowList((value) => !value)}>
+            <TouchableOpacity
+              style={styles.toggleListPill}
+              activeOpacity={0.8}
+              onPress={() => setShowList((value) => !value)}
+            >
               <Feather name="list" size={14} color={colors.text} style={{ marginRight: 6 }} />
               <Text style={styles.toggleListText}>{showList ? 'Mapa' : 'Lista'}</Text>
             </TouchableOpacity>
@@ -125,81 +260,119 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({ onSelectSpot }) => {
             >
               <MaterialCommunityIcons name="crosshairs-gps" size={24} color={colors.mapControl} />
             </TouchableOpacity>
-
           </>
         )}
 
-        {/* Bottom Preview Card */}
-        {showList && !isLoading && !error && (
-          <ScrollView style={{ position: 'absolute', top: 58, right: 12, left: 12, bottom: 10, backgroundColor: 'white', borderRadius: 18, padding: 12 }}>
-            {visibleSpots.map((spot) => <TouchableOpacity key={spot.id} onPress={() => { setSelectedSpot(spot); setShowList(false); }} style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text style={styles.spotTitle}>{spot.title}</Text>
-              <Text style={styles.spotAddress}>{spot.address_street}, {spot.address_city} · {Number(spot.hourly_rate).toFixed(2)} zł / godz.</Text>
-            </TouchableOpacity>)}
-            {visibleSpots.length === 0 && <Text>Brak miejsc dla tego wyszukiwania.</Text>}
-          </ScrollView>
-        )}
-        {selectedSpot && !showList && !isLoading && !error && visibleSpots.some((spot) => spot.id === selectedSpot.id) && (
+        {/* Selected Spot Bottom Card Preview */}
+        {!isLoading && !error && selectedSpot && !showList && (
           <View style={styles.previewCard}>
             <View style={styles.previewCardContent}>
               <View style={styles.spotThumbPlaceholder}>
-                <Feather name="map-pin" size={28} color={colors.accent} />
+                <Feather name="map-pin" size={24} color={colors.accent} />
               </View>
+
               <View style={styles.spotInfo}>
                 <View style={styles.ratingRow}>
-                  <Ionicons name="star" size={13} color="#f59e0b" style={{ marginRight: 4 }} />
-                  <Text style={styles.starText}>Nowe</Text>
+                  <Ionicons name="star" size={13} color="#f59e0b" style={{ marginRight: 3 }} />
+                  <Text style={styles.starText}>4.9</Text>
                   <Text style={styles.walkingDot}> · </Text>
-                  <Text style={styles.walkingText}>{selectedSpot.address_city}</Text>
+                  <Text style={styles.walkingText}>
+                    {selectedSpot.spot_type === 'GARAGE'
+                      ? 'Garaż'
+                      : selectedSpot.spot_type === 'UNDERGROUND'
+                      ? 'Podziemny'
+                      : 'Naziemny'}
+                  </Text>
+                  {selectedSpot.has_ev_charging && (
+                    <Text style={styles.walkingText}> · ⚡ EV</Text>
+                  )}
                 </View>
 
                 <Text style={styles.spotTitle} numberOfLines={1}>
                   {selectedSpot.title}
                 </Text>
                 <Text style={styles.spotAddress} numberOfLines={1}>
-                  {selectedSpot.address_street} ·{' '}
-                  {selectedSpot.spot_type === 'GARAGE'
-                    ? 'Zadaszone'
-                    : selectedSpot.spot_type === 'UNDERGROUND'
-                      ? 'Podziemne'
-                      : 'Odkryte'}
+                  📍 {selectedSpot.address_street}, {selectedSpot.address_city}
                 </Text>
 
                 <View style={styles.priceActionRow}>
                   <View style={styles.priceRow}>
                     <Text style={styles.priceMain}>
-                      {Number(selectedSpot.hourly_rate).toFixed(0)} zł
+                      {Number(selectedSpot.hourly_rate).toFixed(2)} zł
                     </Text>
                     <Text style={styles.priceUnit}> / godz.</Text>
                   </View>
 
-                  {onSelectSpot && (
-                    <TouchableOpacity
-                      style={styles.detailsButton}
-                      onPress={() => onSelectSpot(selectedSpot)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.detailsButtonText}>Zobacz miejsce</Text>
-                      <Feather
-                        name="arrow-right"
-                        size={15}
-                        color={colors.accent}
-                        style={{ marginLeft: 4 }}
-                      />
-                    </TouchableOpacity>
-                  )}
+                  <TouchableOpacity
+                    style={styles.detailsButton}
+                    onPress={() => onSelectSpot && onSelectSpot(selectedSpot)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.detailsButtonText}>Rezerwuj</Text>
+                    <Feather name="arrow-right" size={14} color={colors.accent} />
+                  </TouchableOpacity>
                 </View>
               </View>
             </View>
+          </View>
+        )}
 
-            <View style={styles.previewCardFooter}>
-              <View style={styles.availabilityStatus}>
-                <View style={[styles.greenDot, { backgroundColor: selectedSpot.is_active ? '#10b981' : colors.placeholder }]} />
-                <Text style={styles.availabilityText}>
-                  Aktywne ogłoszenie · {selectedSpot.spot_type}
-                </Text>
-              </View>
-            </View>
+        {/* List View Mode Overlay */}
+        {showList && !isLoading && !error && (
+          <View style={styles.listOverlay}>
+            <ScrollView contentContainerStyle={styles.listContent}>
+              {visibleSpots.map((spot) => (
+                <TouchableOpacity
+                  key={spot.id}
+                  style={styles.listCard}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setSelectedSpot(spot);
+                    setShowList(false);
+                  }}
+                >
+                  <View style={styles.listCardHeader}>
+                    <Text style={styles.listCardTitle}>{spot.title}</Text>
+                    <Text style={styles.listCardPrice}>
+                      {Number(spot.hourly_rate).toFixed(2)} zł/h
+                    </Text>
+                  </View>
+                  <Text style={styles.listCardAddress}>
+                    📍 {spot.address_street}, {spot.address_city}
+                  </Text>
+                  <View style={styles.listCardTags}>
+                    <View style={styles.listTag}>
+                      <Text style={styles.listTagText}>
+                        {spot.spot_type === 'GARAGE'
+                          ? 'Garaż'
+                          : spot.spot_type === 'UNDERGROUND'
+                          ? 'Podziemny'
+                          : 'Naziemny'}
+                      </Text>
+                    </View>
+                    {spot.has_ev_charging && (
+                      <View style={[styles.listTag, { backgroundColor: colors.successSurface }]}>
+                        <Text style={[styles.listTagText, { color: colors.accentText }]}>
+                          ⚡ Ładowarka EV
+                        </Text>
+                      </View>
+                    )}
+                    <View style={styles.listTag}>
+                      <Text style={styles.listTagText}>{spot.max_vehicle_size}</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+
+              {visibleSpots.length === 0 && (
+                <View style={styles.emptyList}>
+                  <Text style={styles.emptyListTitle}>Brak wyników</Text>
+                  <Text style={styles.emptyListSub}>
+                    Dla wybranych filtrów nie znaleziono żadnych miejsc parkingowych.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
           </View>
         )}
       </View>
@@ -207,327 +380,360 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({ onSelectSpot }) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  header: {
-    paddingTop: 54,
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    backgroundColor: colors.surface,
-  },
-  logoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  brandContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  brandIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: colors.brand,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  brandIconText: {
-    color: '#ffffff',
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  brandTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -0.5,
-  },
-  tagline: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: colors.text,
-    marginBottom: 16,
-    letterSpacing: -0.6,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 12,
-  },
-  searchIcon: {
-    marginRight: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  filterIconButton: {
-    padding: 4,
-  },
-  filterChipsRow: {
-    flexDirection: 'row',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.mutedSurface,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    marginRight: 8,
-  },
-  chipIcon: {
-    marginRight: 6,
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.heading,
-    marginRight: 4,
-  },
-  mapContainer: {
-    flex: 1,
-    backgroundColor: colors.mapBackground,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  map: {
-    flex: 1,
-  },
-  loadingOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
-  },
-  loadingText: {
-    fontSize: 14,
-    color: colors.muted,
-    fontWeight: '500',
-  },
-  errorText: {
-    fontSize: 14,
-    color: colors.dangerText,
-    fontWeight: '600',
-    textAlign: 'center',
-    paddingHorizontal: 24,
-  },
-  errorSub: {
-    fontSize: 12,
-    color: colors.placeholder,
-    textAlign: 'center',
-  },
-  pricePin: {
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 18,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.16,
-    shadowRadius: 5,
-  },
-  pricePinText: {
-    fontWeight: '700',
-    fontSize: 14,
-    color: colors.accent,
-  },
-  activePin: {
-    backgroundColor: colors.brand,
-    transform: [{ scale: 1.1 }],
-    elevation: 6,
-    shadowOpacity: 0.25,
-  },
-  activePinText: {
-    fontWeight: '800',
-    fontSize: 15,
-    color: '#ffffff',
-  },
-  nearbyPill: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  nearbyPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.label,
-  },
-  toggleListPill: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  toggleListText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  recenterButton: {
-    position: 'absolute',
-    bottom: 168,
-    right: 16,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-  },
-  osmAttribution: {
-    position: 'absolute',
-    bottom: 162,
-    left: 14,
-    fontSize: 9,
-    color: colors.muted,
-  },
-  previewCard: {
-    position: 'absolute',
-    bottom: 10,
-    left: 12,
-    right: 12,
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    padding: 14,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-  },
-  previewCardContent: {
-    flexDirection: 'row',
-  },
-  spotThumbPlaceholder: {
-    width: 72,
-    height: 72,
-    borderRadius: 14,
-    marginRight: 14,
-    backgroundColor: colors.accentSurface,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  spotInfo: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  starText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  walkingDot: {
-    color: colors.placeholder,
-  },
-  walkingText: {
-    fontSize: 12,
-    color: colors.secondary,
-  },
-  spotTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-    marginBottom: 2,
-    letterSpacing: -0.3,
-  },
-  spotAddress: {
-    fontSize: 12,
-    color: colors.muted,
-    marginBottom: 6,
-  },
-  priceActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  priceMain: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  priceUnit: {
-    fontSize: 13,
-    color: colors.secondary,
-  },
-  detailsButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 2,
-  },
-  detailsButtonText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.accent,
-  },
-  previewCardFooter: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.subtleBorder,
-  },
-  availabilityStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  greenDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#10b981',
-    marginRight: 7,
-  },
-  availabilityText: {
-    fontSize: 12,
-    color: colors.label,
-    fontWeight: '500',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    header: {
+      paddingTop: 48,
+      paddingHorizontal: 16,
+      paddingBottom: 10,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.subtleBorder,
+    },
+    logoRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
+    brandContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    brandIcon: {
+      width: 28,
+      height: 28,
+      borderRadius: 7,
+      backgroundColor: colors.brand,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 8,
+    },
+    brandIconText: {
+      color: '#ffffff',
+      fontSize: 16,
+      fontWeight: '800',
+    },
+    brandTitle: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: colors.text,
+      letterSpacing: -0.5,
+    },
+    tagline: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.muted,
+      marginBottom: 10,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      paddingHorizontal: 12,
+      height: 44,
+      marginBottom: 8,
+    },
+    searchIcon: {
+      marginRight: 8,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.text,
+      height: '100%',
+    },
+    filterStrip: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingVertical: 2,
+    },
+    filterChip: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    filterChipActive: {
+      backgroundColor: colors.brand,
+      borderColor: colors.brand,
+    },
+    filterChipText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.label,
+    },
+    filterChipTextActive: {
+      color: '#ffffff',
+      fontWeight: '700',
+    },
+    clearFilterChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.dangerSurface,
+      borderColor: colors.dangerTint,
+    },
+    clearFilterText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.danger,
+    },
+    mapContainer: {
+      flex: 1,
+      backgroundColor: colors.mapBackground,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    loadingOverlay: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 12,
+    },
+    loadingText: {
+      fontSize: 14,
+      color: colors.muted,
+      fontWeight: '500',
+    },
+    errorText: {
+      fontSize: 14,
+      color: colors.dangerText,
+      fontWeight: '600',
+      textAlign: 'center',
+      paddingHorizontal: 24,
+    },
+    errorSub: {
+      fontSize: 12,
+      color: colors.placeholder,
+      textAlign: 'center',
+    },
+    nearbyPill: {
+      position: 'absolute',
+      top: 14,
+      left: 14,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 18,
+      elevation: 3,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+    },
+    nearbyPillText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.label,
+    },
+    toggleListPill: {
+      position: 'absolute',
+      top: 14,
+      right: 14,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      elevation: 3,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+    },
+    toggleListText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    recenterButton: {
+      position: 'absolute',
+      bottom: 168,
+      right: 16,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+      elevation: 5,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.18,
+      shadowRadius: 6,
+    },
+    previewCard: {
+      position: 'absolute',
+      bottom: 10,
+      left: 12,
+      right: 12,
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      padding: 14,
+      elevation: 8,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.16,
+      shadowRadius: 10,
+    },
+    previewCardContent: {
+      flexDirection: 'row',
+    },
+    spotThumbPlaceholder: {
+      width: 72,
+      height: 72,
+      borderRadius: 14,
+      marginRight: 14,
+      backgroundColor: colors.accentSurface,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    spotInfo: {
+      flex: 1,
+      justifyContent: 'center',
+    },
+    ratingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
+    starText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    walkingDot: {
+      color: colors.placeholder,
+    },
+    walkingText: {
+      fontSize: 12,
+      color: colors.secondary,
+    },
+    spotTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 2,
+      letterSpacing: -0.3,
+    },
+    spotAddress: {
+      fontSize: 12,
+      color: colors.muted,
+      marginBottom: 6,
+    },
+    priceActionRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    priceRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+    },
+    priceMain: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    priceUnit: {
+      fontSize: 13,
+      color: colors.secondary,
+    },
+    detailsButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.brand,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 10,
+      gap: 4,
+    },
+    detailsButtonText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#ffffff',
+    },
+    listOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: colors.background,
+    },
+    listContent: {
+      padding: 16,
+      gap: 12,
+    },
+    listCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+    },
+    listCardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
+    listCardTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.text,
+      flex: 1,
+    },
+    listCardPrice: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: colors.brand,
+    },
+    listCardAddress: {
+      fontSize: 12,
+      color: colors.muted,
+      marginBottom: 8,
+    },
+    listCardTags: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+    listTag: {
+      backgroundColor: colors.mutedSurface,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    listTagText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.label,
+    },
+    emptyList: {
+      alignItems: 'center',
+      paddingVertical: 40,
+    },
+    emptyListTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.text,
+      marginBottom: 4,
+    },
+    emptyListSub: {
+      fontSize: 13,
+      color: colors.muted,
+      textAlign: 'center',
+    },
+  });

@@ -12,4 +12,10 @@ export const bookingsService = {
       body: JSON.stringify(bookingData),
     });
   },
+
+  async cancelBooking(id: string): Promise<void> {
+    await request<void>(`/bookings/${id}`, {
+      method: 'DELETE',
+    });
+  },
 };

@@ -150,15 +150,27 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({ spot, onBack, onBo
             </View>
           </View>
 
-          <TextInput
-            style={styles.plateInput}
-            placeholderTextColor={colors.placeholder}
-            placeholder="Numer rejestracyjny pojazdu"
-            value={vehiclePlateNumber}
-            onChangeText={setVehiclePlateNumber}
-            autoCapitalize="characters"
-            maxLength={50}
-          />
+          <View style={styles.plateInputContainer}>
+            <View style={styles.plateHeaderRow}>
+              <View style={styles.plateLabelGroup}>
+                <Ionicons name="car" size={16} color={colors.accent} style={{ marginRight: 6 }} />
+                <Text style={styles.plateLabel}>Numer rejestracyjny pojazdu</Text>
+                <Text style={styles.requiredStar}> *</Text>
+              </View>
+              <Text style={styles.plateHint}>Wymagane do wjazdu</Text>
+            </View>
+            <View style={styles.plateInputWrapper}>
+              <TextInput
+                style={styles.plateInput}
+                placeholderTextColor={colors.placeholder}
+                placeholder="np. KR 12345"
+                value={vehiclePlateNumber}
+                onChangeText={setVehiclePlateNumber}
+                autoCapitalize="characters"
+                maxLength={15}
+              />
+            </View>
+          </View>
 
         </View>
       </ScrollView>
@@ -191,13 +203,51 @@ export const BookingScreen: React.FC<BookingScreenProps> = ({ spot, onBack, onBo
 };
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  plateInput: {
+  plateInputContainer: {
+    marginTop: 18,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.strongBorder,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 16,
+    borderColor: colors.border,
+    padding: 14,
+  },
+  plateHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  plateLabelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  plateLabel: {
+    fontSize: 14,
+    fontWeight: '600',
     color: colors.text,
+  },
+  requiredStar: {
+    color: colors.brand,
+    fontWeight: '700',
+  },
+  plateHint: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: '500',
+  },
+  plateInputWrapper: {
+    backgroundColor: colors.mutedSurface,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: colors.strongBorder,
+    paddingHorizontal: 12,
+  },
+  plateInput: {
+    height: 44,
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: 1.5,
   },
   container: {
     flex: 1,
