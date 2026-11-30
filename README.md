@@ -70,6 +70,8 @@ Responsible for parking availability filtering, matching algorithms, and ranking
 
 Building the C++ engine requires Boost headers and standalone Asio. On macOS, install them with `brew install boost asio`. Build and test with `cmake -S searchEngine -B searchEngine/build`, `cmake --build searchEngine/build`, and `ctest --test-dir searchEngine/build --output-on-failure`.
 
+The [C++ engine documentation](searchEngine/README.md) covers the search API, filters, and curl examples.
+
 **PostgreSQL** is used for persistent data storage.
 
 ## Main Use Cases
