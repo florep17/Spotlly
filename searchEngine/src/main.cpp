@@ -1,5 +1,6 @@
 
 #include "crow.h"
+#include "SearchEndpoint.hpp"
 #include "SpotStore.hpp"
 
 #include <charconv>
@@ -8,7 +9,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 namespace {
 
@@ -179,28 +179,8 @@ int main() {
 
     // Search for active parking spots
     CROW_ROUTE(app, "/api/v1/engine/spots/search")
-        .methods(crow::HTTPMethod::GET)([&spotStore]() {
-            const auto spots = spotStore.findActiveSpots();
-
-            crow::json::wvalue response;
-            response["count"] = static_cast<int>(spots.size());
-
-            std::vector<crow::json::wvalue> results;
-
-            for (const auto& spot : spots) {
-                crow::json::wvalue item;
-
-                item["spot_id"] = spot.spotId;
-                item["latitude"] = spot.latitude;
-                item["longitude"] = spot.longitude;
-                item["hourly_rate"] = spot.hourlyRate;
-
-                results.push_back(std::move(item));
-            }
-
-            response["spots"] = std::move(results);
-
-            return response;
+        .methods(crow::HTTPMethod::GET)([&spotStore](const crow::request& req) {
+            return spotly::handleSpotSearch(spotStore, req.url_params);
         });
 
     // Start server after registering all routes

@@ -7,6 +7,7 @@
 
 #include <mutex>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -25,7 +26,7 @@ public:
     };
 
     SyncResult upsert(const Spot& spot) {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock lock(mutex_);
         auto existing = spots_.find(spot.spotId);
         if (existing != spots_.end()) {
             if (spot.revision < existing->second.revision) {
@@ -48,7 +49,7 @@ public:
     }
 
     std::optional<Spot> findById(const std::string& spotId) const {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::shared_lock lock(mutex_);
         const auto it = spots_.find(spotId);
         if (it == spots_.end()) {
             return std::nullopt;
@@ -57,16 +58,37 @@ public:
     }
 
     std::size_t size() const {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::shared_lock lock(mutex_);
         return spots_.size();
     }
 
     std::vector<Spot> findActiveSpots() const {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::shared_lock lock(mutex_);
         std::vector<Spot> results;
         results.reserve(index_.size());
         for (const auto& entry : index_) {
             results.push_back(spots_.at(entry.second));
+        }
+        return results;
+    }
+
+    std::vector<Spot> findActiveSpotsInBounds(double south, double west,
+                                              double north, double east) const {
+        std::shared_lock lock(mutex_);
+        std::vector<Spot> results;
+        const auto collect = [&](double minLongitude, double maxLongitude) {
+            const bg::model::box<Point> box{{minLongitude, south}, {maxLongitude, north}};
+            for (auto entry = index_.qbegin(bgi::intersects(box)); entry != index_.qend(); ++entry) {
+                results.push_back(spots_.at(entry->second));
+            }
+        };
+
+        if (west <= east) {
+            collect(west, east);
+        } else {
+            // A box that crosses the antimeridian is two rectangles in the Cartesian index.
+            collect(west, 180.0);
+            collect(-180.0, east);
         }
         return results;
     }
@@ -79,7 +101,7 @@ private:
         return {Point{spot.longitude, spot.latitude}, spot.spotId};
     }
 
-    mutable std::mutex mutex_;
+    mutable std::shared_mutex mutex_;
     std::unordered_map<std::string, Spot> spots_;
     bgi::rtree<IndexValue, bgi::quadratic<16>> index_;
 };

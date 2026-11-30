@@ -22,19 +22,16 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(Crow)
 
-add_executable(spotly_search_engine
-    src/main.cpp
+add_library(spotly_search STATIC
     src/Ranking.cpp
+    src/Search.cpp
+    src/SearchEndpoint.cpp
 )
+target_include_directories(spotly_search PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(spotly_search PUBLIC Crow::Crow Boost::headers)
 
-target_include_directories(spotly_search_engine
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-target_link_libraries(spotly_search_engine
-    PRIVATE Crow::Crow Boost::headers
-)
-
+add_executable(spotly_search_engine src/main.cpp)
+target_link_libraries(spotly_search_engine PRIVATE spotly_search)
 
 # Unit testing with GoogleTest
 option(SPOTLY_BUILD_TESTS "Build unit tests" ON)
@@ -50,20 +47,11 @@ if(SPOTLY_BUILD_TESTS)
 
     FetchContent_MakeAvailable(googletest)
 
-
-add_executable(spotly_tests
-    tests/SearchEngineTest.cpp
-    src/Ranking.cpp
-)
-
-target_include_directories(spotly_tests
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-
-    target_link_libraries(spotly_tests
-        PRIVATE GTest::gtest_main Boost::headers
+    add_executable(spotly_tests
+        tests/SearchEngineTest.cpp
+        tests/SpotSearchTest.cpp
     )
+    target_link_libraries(spotly_tests PRIVATE GTest::gtest_main spotly_search)
 
     include(GoogleTest)
     gtest_discover_tests(spotly_tests)
