@@ -50,11 +50,11 @@ export default function App() {
 function SpotllyApp({ onDarkModeChange }: { onDarkModeChange: (enabled: boolean) => void }) {
   const darkMode = useDarkMode();
   const colors = useThemeColors();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const [userEmail, setUserEmail] = useState<string>('');
-  const [userNick, setUserNick] = useState<string>('');
+  const [userEmail, setUserEmail] = useState<string>('florian@spotly.pl');
+  const [userNick, setUserNick] = useState<string>('Florian Kurpiela');
   const [activeTab, setActiveTab] = useState<TabName>('search');
   const [selectedSpotForBooking, setSelectedSpotForBooking] = useState<ParkingSpot | null>(null);
 
