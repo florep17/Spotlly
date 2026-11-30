@@ -1,10 +1,13 @@
 #include "Search.hpp"
+#include "Ranking.hpp"
 #include "SpotStore.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <tuple>
 #include <utility>
 
 namespace spotly {
@@ -51,13 +54,61 @@ std::vector<Spot> spatialCandidates(const SpotStore& store, const SearchArea& ar
     return store.findActiveSpotsInBounds(south, west, north, east);
 }
 
+bool matchesFilters(const Spot& spot, const SpotFilters& filters) {
+    if (filters.maxPrice && spot.hourlyRate > *filters.maxPrice) {
+        return false;
+    }
+    if (filters.evCharging && spot.hasEvCharging != *filters.evCharging) {
+        return false;
+    }
+    if (filters.vehicleHeightMeters &&
+        (!spot.maxHeightMeters || *spot.maxHeightMeters < *filters.vehicleHeightMeters)) {
+        return false;
+    }
+    if (filters.vehicleSize) {
+        const auto capacity = parseVehicleSize(spot.maxVehicleSize);
+        return capacity && *capacity >= *filters.vehicleSize;
+    }
+    return true;
+}
+
+bool ranksBefore(const SearchHit& a, const SearchHit& b) {
+    const double aScore = calculateScore(a.distanceKm.value_or(0), a.spot.hourlyRate);
+    const double bScore = calculateScore(b.distanceKm.value_or(0), b.spot.hourlyRate);
+    if (aScore != bScore) {
+        return aScore > bScore;
+    }
+    return std::tie(a.distanceKm, a.spot.hourlyRate, a.spot.spotId)
+        < std::tie(b.distanceKm, b.spot.hourlyRate, b.spot.spotId);
+}
+
 }  // namespace
 
-std::vector<SearchHit> searchSpots(const SpotStore& store, std::optional<SearchArea> area) {
+std::optional<VehicleSize> parseVehicleSize(std::string_view size) {
+    constexpr std::array<std::pair<std::string_view, VehicleSize>, 4> sizes{{
+        {"COMPACT", VehicleSize::Compact},
+        {"SEDAN", VehicleSize::Sedan},
+        {"SUV", VehicleSize::Suv},
+        {"VAN", VehicleSize::Van},
+    }};
+    const auto match = std::ranges::find_if(sizes, [size](const auto& entry) {
+        return entry.first == size;
+    });
+    if (match == sizes.end()) {
+        return std::nullopt;
+    }
+    return match->second;
+}
+
+std::vector<SearchHit> searchSpots(const SpotStore& store, std::optional<SearchArea> area,
+                                   const SpotFilters& filters) {
     auto candidates = area ? spatialCandidates(store, *area) : store.findActiveSpots();
     std::vector<SearchHit> hits;
     hits.reserve(candidates.size());
     for (auto& spot : candidates) {
+        if (!matchesFilters(spot, filters)) {
+            continue;
+        }
         std::optional<double> distance;
         if (area) {
             distance = distanceKm(*area, spot);
@@ -66,6 +117,10 @@ std::vector<SearchHit> searchSpots(const SpotStore& store, std::optional<SearchA
             }
         }
         hits.push_back({std::move(spot), distance});
+    }
+    if (area || filters.maxPrice || filters.vehicleSize ||
+        filters.evCharging || filters.vehicleHeightMeters) {
+        std::sort(hits.begin(), hits.end(), ranksBefore);
     }
     return hits;
 }

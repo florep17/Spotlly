@@ -49,7 +49,34 @@ crow::response handleSpotSearch(const SpotStore& store, const crow::query_string
         area = SearchArea{*lat, *lon, *radiusKm};
     }
 
-    const auto hits = searchSpots(store, area);
+    SpotFilters filters;
+    if (const auto* value = query.get("max_price")) {
+        filters.maxPrice = parseNumber(value);
+        if (!filters.maxPrice || *filters.maxPrice < 0) {
+            return crow::response(400, "max_price must be a nonnegative number");
+        }
+    }
+    if (const auto* value = query.get("vehicle_size")) {
+        filters.vehicleSize = parseVehicleSize(value);
+        if (!filters.vehicleSize) {
+            return crow::response(400, "vehicle_size must be COMPACT, SEDAN, SUV or VAN");
+        }
+    }
+    if (const auto* value = query.get("ev_charging")) {
+        const std::string_view charging = value;
+        if (charging != "true" && charging != "false") {
+            return crow::response(400, "ev_charging must be true or false");
+        }
+        filters.evCharging = charging == "true";
+    }
+    if (const auto* value = query.get("max_height")) {
+        filters.vehicleHeightMeters = parseNumber(value);
+        if (!filters.vehicleHeightMeters || *filters.vehicleHeightMeters <= 0) {
+            return crow::response(400, "max_height must be a positive number");
+        }
+    }
+
+    const auto hits = searchSpots(store, area, filters);
     std::vector<crow::json::wvalue> results;
     results.reserve(hits.size());
     for (const auto& hit : hits) {

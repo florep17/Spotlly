@@ -6,12 +6,12 @@
 
 namespace spotly {
 
-double calculateScore(const ParkingSpot& spot) {
-    // Lower price and shorter distance increase the score.
-    double score = 100.0;
+double calculateScore(double distanceKm, double pricePerHour) {
+    return 100.0 - distanceKm * 15.0 - pricePerHour * 3.0;
+}
 
-    score -= spot.distanceKm * 15.0;
-    score -= spot.pricePerHour * 3.0;
+double calculateScore(const ParkingSpot& spot) {
+    double score = calculateScore(spot.distanceKm, spot.pricePerHour);
 
     // Additional amenities improve the ranking.
     if (spot.covered) {
