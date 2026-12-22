@@ -74,6 +74,8 @@ The [C++ engine documentation](searchEngine/README.md) covers the search API, fi
 
 **PostgreSQL** is used for persistent data storage.
 
+See the [monitoring and QA guide](monitoring/README.md) to start the Docker stack, use Grafana and run the integration checks.
+
 ## Main Use Cases
 
 ### Parking Space Owner

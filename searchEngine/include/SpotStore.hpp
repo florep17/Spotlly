@@ -62,6 +62,11 @@ public:
         return spots_.size();
     }
 
+    std::size_t indexSize() const {
+        std::shared_lock lock(mutex_);
+        return index_.size();
+    }
+
     std::vector<Spot> findActiveSpots() const {
         std::shared_lock lock(mutex_);
         std::vector<Spot> results;

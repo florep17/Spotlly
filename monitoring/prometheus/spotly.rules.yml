@@ -1,0 +1,54 @@
+groups:
+  - name: spotly-http
+    rules:
+      - record: spotly:http_requests:rate5m
+        expr: |
+          sum by (job) (rate(http_server_requests_seconds_count{job="spotly-api",uri!~"/actuator.*"}[5m]))
+            or sum by (job) (rate(spotly_engine_http_requests_total{job="search-engine"}[5m]))
+
+      - record: spotly:http_5xx_ratio:rate5m
+        expr: |
+          (
+            sum by (job) (rate(http_server_requests_seconds_count{job="spotly-api",uri!~"/actuator.*",status=~"5.."}[5m]))
+            or sum by (job) (rate(spotly_engine_http_errors_total{job="search-engine",status_class="5xx"}[5m]))
+            or (0 * spotly:http_requests:rate5m)
+          ) / clamp_min(spotly:http_requests:rate5m, 1e-9)
+
+      - record: spotly:http_request_duration_seconds:p95_5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (job, le) (rate(http_server_requests_seconds_bucket{job="spotly-api",uri!~"/actuator.*"}[5m]))
+            or sum by (job, le) (rate(spotly_engine_http_request_duration_seconds_bucket{job="search-engine"}[5m]))
+          )
+
+      - alert: SpotlyApiDown
+        expr: up{job="spotly-api"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: Spring Boot is unreachable by Prometheus
+
+      - alert: SearchEngineDown
+        expr: up{job="search-engine"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: Crow is unreachable by Prometheus
+
+      - alert: SpotlyHigh5xxRate
+        expr: spotly:http_5xx_ratio:rate5m > 0.05 and on (job) spotly:http_requests:rate5m > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} returns more than 5% HTTP 5xx responses"
+
+      - alert: SpotlyHighHttpLatency
+        expr: spotly:http_request_duration_seconds:p95_5m > 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} HTTP p95 latency is above 1 second"
