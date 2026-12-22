@@ -1,3 +1,4 @@
+#include "EngineTelemetry.hpp"
 #include "Search.hpp"
 #include "SearchEndpoint.hpp"
 #include "SpotStore.hpp"
@@ -29,7 +30,8 @@ std::set<std::string> spotIds(const std::vector<spotly::SearchHit>& hits) {
 }
 
 crow::response searchResponse(const spotly::SpotStore& store, std::string query = {}) {
-    return spotly::handleSpotSearch(store, crow::query_string(std::move(query), false));
+    spotly::EngineTelemetry telemetry;
+    return spotly::handleSpotSearch(store, crow::query_string(std::move(query), false), telemetry);
 }
 
 TEST(SpotSearchTest, FiltersTheBoundingBoxByActualDistance) {

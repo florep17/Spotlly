@@ -1,4 +1,4 @@
--- V3: Add reviews table for spot ratings and feedback
+-- V4: Add reviews table for spot ratings and feedback
 CREATE TABLE IF NOT EXISTS reviews (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     spot_id UUID NOT NULL REFERENCES parking_spots(id) ON DELETE CASCADE,

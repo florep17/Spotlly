@@ -1,0 +1,48 @@
+rule_files:
+  - spotly.rules.yml
+evaluation_interval: 5s
+
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'up{job="spotly-api",instance="api:8081"}'
+        values: '0x10'
+      - series: 'up{job="search-engine",instance="search-engine:8080"}'
+        values: '0x10'
+    alert_rule_test:
+      - alertname: SpotlyApiDown
+        eval_time: 20s
+        exp_alerts:
+          - exp_labels: {job: spotly-api, instance: "api:8081", severity: critical}
+            exp_annotations: {summary: Spring Boot is unreachable by Prometheus}
+      - alertname: SearchEngineDown
+        eval_time: 20s
+        exp_alerts:
+          - exp_labels: {job: search-engine, instance: "search-engine:8080", severity: critical}
+            exp_annotations: {summary: Crow is unreachable by Prometheus}
+
+  - interval: 5s
+    input_series:
+      - series: 'spotly_engine_http_requests_total{job="search-engine",route="search"}'
+        values: '0+10x15'
+      - series: 'spotly_engine_http_errors_total{job="search-engine",route="search",status_class="5xx"}'
+        values: '0+2x15'
+      - series: 'http_server_requests_seconds_count{job="spotly-api",uri="/api/v1/spots",status="200"}'
+        values: '0+10x15'
+      - series: 'http_server_requests_seconds_bucket{job="spotly-api",uri="/api/v1/spots",status="200",le="1"}'
+        values: '0x15'
+      - series: 'http_server_requests_seconds_bucket{job="spotly-api",uri="/api/v1/spots",status="200",le="2.5"}'
+        values: '0+10x15'
+      - series: 'http_server_requests_seconds_bucket{job="spotly-api",uri="/api/v1/spots",status="200",le="+Inf"}'
+        values: '0+10x15'
+    alert_rule_test:
+      - alertname: SpotlyHigh5xxRate
+        eval_time: 45s
+        exp_alerts:
+          - exp_labels: {job: search-engine, severity: warning}
+            exp_annotations: {summary: search-engine returns more than 5% HTTP 5xx responses}
+      - alertname: SpotlyHighHttpLatency
+        eval_time: 45s
+        exp_alerts:
+          - exp_labels: {job: spotly-api, severity: warning}
+            exp_annotations: {summary: spotly-api HTTP p95 latency is above 1 second}
