@@ -9,10 +9,14 @@ import {
   Animated,
   Pressable,
   ScrollView,
+  TouchableOpacity,
+  Linking,
+  Platform,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { authService } from '../services/api/authService';
 import { ParkingAnimationScene } from '../components/ParkingAnimationScene';
+import { logger } from '../utils/logger';
 
 interface LoginScreenProps {
   onLoginSuccess: (email: string, nickname?: string) => void;
@@ -27,6 +31,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [focusedField, setFocusedField] = useState<'nickname' | 'email' | 'password' | null>(null);
 
@@ -85,6 +90,90 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         useNativeDriver: true,
       }),
     ]).start();
+  };
+
+  const completeGoogleOAuth = React.useCallback(
+    async (idToken: string) => {
+      setErrorMessage(null);
+      setIsGoogleLoading(true);
+      try {
+        const response = await authService.loginWithGoogle(idToken);
+        onLoginSuccess(response.user.email, response.user.nickname || response.user.first_name);
+      } catch (err: unknown) {
+        logger.error('AUTH', 'Błąd logowania Google OAuth', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Nie udało się zalogować przez Google.'
+        );
+      } finally {
+        setIsGoogleLoading(false);
+      }
+    },
+    [onLoginSuccess]
+  );
+
+  useEffect(() => {
+    const extractIdToken = (url: string): string | null => {
+      const hashIndex = url.indexOf('#');
+      const queryIndex = url.indexOf('?');
+      const rawParams =
+        hashIndex >= 0 ? url.slice(hashIndex + 1) : queryIndex >= 0 ? url.slice(queryIndex + 1) : '';
+      if (!rawParams) return null;
+      const params = new URLSearchParams(rawParams);
+      return params.get('id_token');
+    };
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const token = extractIdToken(window.location.href);
+      if (token) {
+        window.history.replaceState(null, '', window.location.pathname);
+        completeGoogleOAuth(token);
+      }
+    }
+
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const token = extractIdToken(url);
+      if (token) {
+        completeGoogleOAuth(token);
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, [completeGoogleOAuth]);
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    const clientId = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      logger.warn('AUTH', 'Brak zmiennej EXPO_PUBLIC_GOOGLE_CLIENT_ID dla przepływu Google OAuth');
+      setErrorMessage('Logowanie Google wymaga skonfigurowania EXPO_PUBLIC_GOOGLE_CLIENT_ID.');
+      return;
+    }
+
+    const redirectUri =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? window.location.origin
+        : 'spotly://oauth';
+    const nonce = Math.random().toString(36).slice(2);
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'id_token',
+      scope: 'openid email profile',
+      nonce,
+      prompt: 'select_account',
+    });
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+
+    logger.info('AUTH', 'Rozpoczęto przepływ Google OAuth', { platform: Platform.OS });
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.location.assign(authUrl);
+      return;
+    }
+    await Linking.openURL(authUrl);
   };
 
   const handleSubmit = async () => {
@@ -355,6 +444,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               )}
             </Animated.View>
           </Pressable>
+
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>LUB</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.googleButton, isGoogleLoading && styles.buttonDisabled]}
+            onPress={handleGoogleSignIn}
+            disabled={isLoading || isGoogleLoading}
+            activeOpacity={0.8}
+          >
+            {isGoogleLoading ? (
+              <ActivityIndicator color={colors.label} size="small" />
+            ) : (
+              <>
+                <Ionicons name="logo-google" size={18} color="#ea4335" style={{ marginRight: 10 }} />
+                <Text style={styles.googleButtonText}>Kontynuuj z Google</Text>
+              </>
+            )}
+          </TouchableOpacity>
 
         </Animated.View>
       </ScrollView>

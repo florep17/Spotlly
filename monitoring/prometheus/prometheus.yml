@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/spotly.rules.yml
+
+scrape_configs:
+  - job_name: spotly-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api:8081"]
+  - job_name: search-engine
+    static_configs:
+      - targets: ["search-engine:8080"]

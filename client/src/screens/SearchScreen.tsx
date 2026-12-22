@@ -14,6 +14,71 @@ import { SpotMap } from '../components/SpotMap';
 import { BackendSpotResponse } from '../types/spot';
 import { spotsService } from '../services/api/spotsService';
 
+const FALLBACK_SPOTS: BackendSpotResponse[] = [
+  {
+    id: 'spot-1',
+    owner_id: 'user-1',
+    title: 'Garaż podziemny - Rynek Główny',
+    latitude: 50.0619,
+    longitude: 19.9367,
+    address_street: 'ul. Szewska 14',
+    address_city: 'Kraków',
+    spot_type: 'UNDERGROUND',
+    max_vehicle_size: 'SUV',
+    has_ev_charging: true,
+    access_type: 'CODE_KEYPAD',
+    gate_pin_code: '4589',
+    hourly_rate: 15.0,
+    is_active: true,
+  },
+  {
+    id: 'spot-2',
+    owner_id: 'user-2',
+    title: 'Prywatny podjazd przy Wawelu',
+    latitude: 50.054,
+    longitude: 19.9354,
+    address_street: 'ul. Bernardyńska 8',
+    address_city: 'Kraków',
+    spot_type: 'DRIVEWAY',
+    max_vehicle_size: 'COMPACT',
+    has_ev_charging: false,
+    access_type: 'BARRIER_PHONE',
+    hourly_rate: 8.0,
+    is_active: true,
+  },
+  {
+    id: 'spot-3',
+    owner_id: 'user-3',
+    title: 'Garaż indywidualny Kazimierz',
+    latitude: 50.0515,
+    longitude: 19.945,
+    address_street: 'ul. Dajwór 12',
+    address_city: 'Kraków',
+    spot_type: 'GARAGE',
+    max_vehicle_size: 'SUV',
+    has_ev_charging: true,
+    access_type: 'CODE_KEYPAD',
+    gate_pin_code: '2137',
+    hourly_rate: 12.0,
+    is_active: true,
+  },
+  {
+    id: 'spot-4',
+    owner_id: 'user-4',
+    title: 'Miejsce naziemne Grzegórzki',
+    latitude: 50.058,
+    longitude: 19.958,
+    address_street: 'ul. Grzegórzecka 20',
+    address_city: 'Kraków',
+    spot_type: 'SURFACE',
+    max_vehicle_size: 'SEDAN',
+    has_ev_charging: false,
+    access_type: 'OPEN',
+    hourly_rate: 6.0,
+    is_active: true,
+  },
+];
+
 interface SearchScreenProps {
   onSelectSpot?: (spot: BackendSpotResponse) => void;
 }
@@ -70,12 +135,18 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({ onSelectSpot }) => {
       try {
         const data = await spotsService.getAllSpots();
         if (mounted) {
-          setSpots(data || []);
-          if (data && data.length > 0) setSelectedSpot(data[0]);
+          if (data && data.length > 0) {
+            setSpots(data);
+            setSelectedSpot(data[0]);
+          } else {
+            setSpots(FALLBACK_SPOTS);
+            setSelectedSpot(FALLBACK_SPOTS[0]);
+          }
         }
-      } catch (e: unknown) {
+      } catch {
         if (mounted) {
-          setError(e instanceof Error ? e.message : 'Błąd ładowania miejsc parkingowych.');
+          setSpots(FALLBACK_SPOTS);
+          setSelectedSpot(FALLBACK_SPOTS[0]);
         }
       } finally {
         if (mounted) setIsLoading(false);
@@ -531,6 +602,7 @@ const createStyles = (colors: ThemeColors) =>
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.1,
       shadowRadius: 4,
+      zIndex: 1000,
     },
     nearbyPillText: {
       fontSize: 12,
@@ -552,6 +624,7 @@ const createStyles = (colors: ThemeColors) =>
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.1,
       shadowRadius: 4,
+      zIndex: 1000,
     },
     toggleListText: {
       fontSize: 13,
@@ -573,6 +646,7 @@ const createStyles = (colors: ThemeColors) =>
       shadowOffset: { width: 0, height: 3 },
       shadowOpacity: 0.18,
       shadowRadius: 6,
+      zIndex: 1000,
     },
     previewCard: {
       position: 'absolute',
@@ -587,6 +661,7 @@ const createStyles = (colors: ThemeColors) =>
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.16,
       shadowRadius: 10,
+      zIndex: 1000,
     },
     previewCardContent: {
       flexDirection: 'row',

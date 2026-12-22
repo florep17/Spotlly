@@ -23,6 +23,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Crow)
 
 add_library(spotly_search STATIC
+    src/EngineTelemetry.cpp
     src/Ranking.cpp
     src/Search.cpp
     src/SearchEndpoint.cpp
@@ -48,6 +49,7 @@ if(SPOTLY_BUILD_TESTS)
     FetchContent_MakeAvailable(googletest)
 
     add_executable(spotly_tests
+        tests/EngineTelemetryTest.cpp
         tests/SearchEngineTest.cpp
         tests/SpotSearchTest.cpp
     )

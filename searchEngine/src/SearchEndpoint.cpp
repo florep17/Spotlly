@@ -1,4 +1,5 @@
 #include "SearchEndpoint.hpp"
+#include "EngineTelemetry.hpp"
 #include "Search.hpp"
 
 #include <crow/http_response.h>
@@ -25,9 +26,7 @@ std::optional<double> parseNumber(std::string_view value) {
     return number;
 }
 
-}  // namespace
-
-crow::response handleSpotSearch(const SpotStore& store, const crow::query_string& query) {
+crow::response searchResponse(const SpotStore& store, const crow::query_string& query) {
     const auto* latitude = query.get("latitude");
     const auto* longitude = query.get("longitude");
     const auto* radius = query.get("radius_km");
@@ -95,6 +94,13 @@ crow::response handleSpotSearch(const SpotStore& store, const crow::query_string
     response["count"] = results.size();
     response["spots"] = std::move(results);
     return crow::response(std::move(response));
+}
+
+}  // namespace
+
+crow::response handleSpotSearch(const SpotStore& store, const crow::query_string& query,
+                                EngineTelemetry& telemetry) {
+    return telemetry.observe(EngineRoute::Search, [&] { return searchResponse(store, query); });
 }
 
 }  // namespace spotly

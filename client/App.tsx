@@ -15,6 +15,10 @@ import { BottomTabBar, TabName } from './src/components/BottomTabBar';
 import { ParkingSpot, BackendSpotResponse } from './src/types/spot';
 
 import { authService } from './src/services/api/authService';
+import { setUnauthorizedHandler } from './src/services/api/apiClient';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { showMessage } from './src/utils/dialogs';
+import { logger } from './src/utils/logger';
 
 const DARK_MODE_KEY = 'spotlly.darkMode';
 
@@ -41,9 +45,11 @@ export default function App() {
   };
 
   return (
-    <DarkModeContext.Provider value={darkMode}>
-      <SpotllyApp onDarkModeChange={handleDarkModeChange} />
-    </DarkModeContext.Provider>
+    <ErrorBoundary>
+      <DarkModeContext.Provider value={darkMode}>
+        <SpotllyApp onDarkModeChange={handleDarkModeChange} />
+      </DarkModeContext.Provider>
+    </ErrorBoundary>
   );
 }
 
@@ -58,13 +64,7 @@ function SpotllyApp({ onDarkModeChange }: { onDarkModeChange: (enabled: boolean)
   const [activeTab, setActiveTab] = useState<TabName>('search');
   const [selectedSpotForBooking, setSelectedSpotForBooking] = useState<ParkingSpot | null>(null);
 
-  const handleLoginSuccess = (email: string, nickname?: string) => {
-    setUserEmail(email);
-    setUserNick(nickname || '');
-    setIsLoggedIn(true);
-  };
-
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     authService.logout();
     setUserEmail('');
     setUserNick('');
@@ -72,6 +72,21 @@ function SpotllyApp({ onDarkModeChange }: { onDarkModeChange: (enabled: boolean)
     closeSettings();
     setSelectedSpotForBooking(null);
     setActiveTab('search');
+  }, [closeSettings]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      handleLogout();
+      showMessage('Sesja wygasła', 'Twoja sesja wygasła. Zaloguj się ponownie.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [handleLogout]);
+
+  const handleLoginSuccess = (email: string, nickname?: string) => {
+    logger.info('AUTH', 'Zalogowano użytkownika do aplikacji', { email });
+    setUserEmail(email);
+    setUserNick(nickname || '');
+    setIsLoggedIn(true);
   };
 
   // Bridge: BackendSpotResponse -> ParkingSpot for the booking screen

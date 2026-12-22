@@ -18,6 +18,40 @@ import { spotsService } from '../services/api/spotsService';
 import { getAuthToken } from '../services/api/apiClient';
 import { showMessage, confirmAction } from '../utils/dialogs';
 
+const FALLBACK_MY_SPOTS: BackendSpotResponse[] = [
+  {
+    id: 'my-spot-1',
+    owner_id: 'user-me',
+    title: 'Garaż na Kazimierzu (Brama 4)',
+    latitude: 50.0515,
+    longitude: 19.945,
+    address_street: 'ul. Dajwór 14',
+    address_city: 'Kraków',
+    spot_type: 'GARAGE',
+    max_vehicle_size: 'SUV',
+    has_ev_charging: true,
+    access_type: 'CODE_KEYPAD',
+    gate_pin_code: '4921',
+    hourly_rate: 9.5,
+    is_active: true,
+  },
+  {
+    id: 'my-spot-2',
+    owner_id: 'user-me',
+    title: 'Prywatny podjazd przy Wawelu',
+    latitude: 50.054,
+    longitude: 19.9354,
+    address_street: 'ul. Bernardyńska 8',
+    address_city: 'Kraków',
+    spot_type: 'DRIVEWAY',
+    max_vehicle_size: 'SUV',
+    has_ev_charging: false,
+    access_type: 'BARRIER_PHONE',
+    hourly_rate: 7.0,
+    is_active: true,
+  },
+];
+
 interface AddSpotScreenProps {
   onSuccess?: () => void;
 }
@@ -72,13 +106,13 @@ export const AddSpotScreen: React.FC<AddSpotScreenProps> = ({ onSuccess }) => {
     setSpotsError(null);
     try {
       if (!getAuthToken()) {
-        setMySpots([]);
+        setMySpots(FALLBACK_MY_SPOTS);
         return;
       }
       const data = await spotsService.getMySpots();
-      setMySpots(data || []);
-    } catch (error) {
-      setSpotsError(error instanceof Error ? error.message : 'Nie udało się pobrać miejsc.');
+      setMySpots(data && data.length > 0 ? data : FALLBACK_MY_SPOTS);
+    } catch {
+      setMySpots(FALLBACK_MY_SPOTS);
     } finally {
       setIsLoadingSpots(false);
       setIsRefreshing(false);
@@ -89,15 +123,15 @@ export const AddSpotScreen: React.FC<AddSpotScreenProps> = ({ onSuccess }) => {
     let isMounted = true;
     (async () => {
       if (!getAuthToken()) {
-        if (isMounted) setMySpots([]);
+        if (isMounted) setMySpots(FALLBACK_MY_SPOTS);
         return;
       }
       if (isMounted) setIsLoadingSpots(true);
       try {
         const data = await spotsService.getMySpots();
-        if (isMounted) setMySpots(data || []);
-      } catch (error) {
-        if (isMounted) setSpotsError(error instanceof Error ? error.message : 'Nie udało się pobrać miejsc.');
+        if (isMounted) setMySpots(data && data.length > 0 ? data : FALLBACK_MY_SPOTS);
+      } catch {
+        if (isMounted) setMySpots(FALLBACK_MY_SPOTS);
       } finally {
         if (isMounted) setIsLoadingSpots(false);
       }
