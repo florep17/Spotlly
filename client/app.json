@@ -2,6 +2,7 @@
   "expo": {
     "name": "Spotly",
     "slug": "spotly",
+    "scheme": "spotly",
     "version": "1.0.0",
     "sdkVersion": "52.0.0",
     "orientation": "portrait",

@@ -1,5 +1,6 @@
 import { User } from '../../types/user';
 import { request, ApiError, setAuthToken } from './apiClient';
+import { logger } from '../../utils/logger';
 
 export interface LoginResponse {
   access_token: string;
@@ -65,6 +66,7 @@ export const authService = {
    * Wylogowanie - wyczyszczenie tokena
    */
   logout() {
+    logger.info('AUTH', 'Wylogowano użytkownika');
     setAuthToken(null);
   },
 
@@ -94,10 +96,16 @@ export const authService = {
    * Logowanie przez Google (OAuth2 ID Token)
    */
   async loginWithGoogle(idToken: string): Promise<LoginResponse> {
-    return await request<LoginResponse>('/auth/oauth/google', {
+    logger.info('AUTH', 'Próba logowania przez Google OAuth');
+    const res = await request<LoginResponse>('/auth/oauth/google', {
       includeSession: false,
       method: 'POST',
       body: JSON.stringify({ id_token: idToken }),
     });
+    if (res?.access_token) {
+      setAuthToken(res.access_token);
+      logger.info('AUTH', 'Zalogowano pomyślnie przez Google OAuth');
+    }
+    return res;
   },
 };
