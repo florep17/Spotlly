@@ -30,12 +30,16 @@ spotly:
   jwt:
     secret: ${SPOTLY_JWT_SECRET:spotly-super-secret-jwt-signing-key-minimum-256-bits-length-for-hmac-sha256}
     expiration-seconds: 86400
+  oauth:
+    google:
+      client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+      jwk-set-uri: ${GOOGLE_OAUTH_JWK_SET_URI:https://www.googleapis.com/oauth2/v3/certs}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: always

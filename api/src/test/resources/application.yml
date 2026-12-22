@@ -19,3 +19,12 @@ spotly:
     expiration-seconds: 86400
   search-engine:
     replay-cron: "-"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always

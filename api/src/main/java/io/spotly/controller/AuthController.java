@@ -1,6 +1,7 @@
 package io.spotly.controller;
 
 import io.spotly.dto.AuthResponse;
+import io.spotly.dto.GoogleOAuthRequest;
 import io.spotly.dto.LoginRequest;
 import io.spotly.dto.RegisterRequest;
 import io.spotly.dto.UserDto;
@@ -38,6 +39,22 @@ public class AuthController {
     })
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResponse response = authService.login(request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/oauth/google")
+    @Operation(
+            summary = "Login or register with Google ID token",
+            description = "Verifies a Google OAuth2 ID token, finds or creates the corresponding Spotly user, and returns a Spotly Bearer token."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Google OAuth authentication successful, Spotly Bearer token returned"),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid request payload"),
+            @ApiResponse(responseCode = "401", description = "Invalid or unverified Google ID token"),
+            @ApiResponse(responseCode = "409", description = "Email is already linked to another OAuth account")
+    })
+    public ResponseEntity<AuthResponse> loginWithGoogle(@Valid @RequestBody GoogleOAuthRequest request) {
+        AuthResponse response = authService.loginWithGoogle(request);
         return ResponseEntity.ok(response);
     }
 

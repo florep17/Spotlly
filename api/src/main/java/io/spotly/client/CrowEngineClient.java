@@ -4,25 +4,55 @@ import io.spotly.dto.engine.SpotSyncRequest;
 import io.spotly.dto.engine.SpotSyncResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @Component
 public class CrowEngineClient {
 
+    private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
+            new ParameterizedTypeReference<>() {};
+
     private final WebClient webClient;
+    private final String engineBaseUrl;
 
     public CrowEngineClient(WebClient.Builder webClientBuilder,
                             @Value("${spotly.search-engine.base-url:http://localhost:8080}") String engineBaseUrl) {
+        this.engineBaseUrl = engineBaseUrl;
         this.webClient = webClientBuilder.baseUrl(engineBaseUrl).build();
     }
 
     public WebClient getWebClient() {
         return webClient;
+    }
+
+    public String getEngineBaseUrl() {
+        return engineBaseUrl;
+    }
+
+    /**
+     * Checks health of the C++ Crow search engine via GET /health.
+     */
+    public Optional<Map<String, Object>> checkHealth() {
+        try {
+            Map<String, Object> body = webClient.get()
+                    .uri("/health")
+                    .retrieve()
+                    .bodyToMono(MAP_TYPE)
+                    .timeout(Duration.ofMillis(1500))
+                    .block();
+            return Optional.ofNullable(body);
+        } catch (Exception e) {
+            log.warn("C++ Crow engine health check failed ({}): {}", engineBaseUrl, e.getMessage());
+            return Optional.empty();
+        }
     }
 
     /**

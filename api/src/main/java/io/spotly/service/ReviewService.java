@@ -10,6 +10,7 @@ import io.spotly.repository.ParkingSpotRepository;
 import io.spotly.repository.ReviewRepository;
 import io.spotly.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReviewService {
@@ -29,6 +31,7 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public List<ReviewResponse> getReviewsForSpot(UUID spotId) {
         if (!parkingSpotRepository.existsById(spotId)) {
+            log.warn("Reviews requested for non-existent spotId={}", spotId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Spot not found");
         }
         return reviewRepository.findBySpotIdOrderByCreatedAtDesc(spotId).stream()
@@ -39,10 +42,16 @@ public class ReviewService {
     @Transactional
     public ReviewResponse createReview(UUID spotId, CreateReviewRequest request, String userId) {
         ParkingSpot spot = parkingSpotRepository.findById(spotId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Spot not found"));
+                .orElseThrow(() -> {
+                    log.warn("Review creation failed: spotId={} not found", spotId);
+                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "Spot not found");
+                });
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+                .orElseThrow(() -> {
+                    log.warn("Review creation failed: userId={} not found", userId);
+                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+                });
 
         Review review = Review.builder()
                 .spot(spot)
@@ -51,12 +60,16 @@ public class ReviewService {
                 .comment(request.comment() != null ? request.comment().trim() : null)
                 .build();
 
-        return ReviewResponse.fromEntity(reviewRepository.save(review));
+        Review saved = reviewRepository.save(review);
+        log.info("Review created: reviewId={} spotId={} userId={} rating={}",
+                saved.getId(), spotId, userId, saved.getRating());
+        return ReviewResponse.fromEntity(saved);
     }
 
     @Transactional(readOnly = true)
     public SpotRatingSummary getRatingSummary(UUID spotId) {
         if (!parkingSpotRepository.existsById(spotId)) {
+            log.warn("Rating summary requested for non-existent spotId={}", spotId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Spot not found");
         }
         Double avg = reviewRepository.getAverageRatingBySpotId(spotId);
